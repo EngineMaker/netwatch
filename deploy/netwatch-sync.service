@@ -1,0 +1,11 @@
+[Unit]
+Description=別の機械の netwatch の記録をこの機械にコピーする（グラフで切り替えて見るため）
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/netwatch
+EnvironmentFile=%h/.config/netwatch/env
+# 例: NETWATCH_SYNC_FROM=other-host:.local/share/netwatch/data/netwatch/
+#     NETWATCH_SYNC_TO=data/netwatch-other/
+# 相手には鍵で ssh できるようにしておく
+ExecStart=/usr/bin/rsync -a --timeout=20 -e "ssh -o BatchMode=yes -o ConnectTimeout=10" ${NETWATCH_SYNC_FROM} ${NETWATCH_SYNC_TO}

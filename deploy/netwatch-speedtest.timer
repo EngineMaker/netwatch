@@ -1,0 +1,10 @@
+[Unit]
+Description=Speedtest を 3 時間おきに測る
+
+[Timer]
+# 同じ回線で複数台が測るなら、ぶつからないように分をずらす（例: 1 台目 00/3:10、2 台目 01/3:40）
+OnCalendar=*-*-* 00/3:10:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

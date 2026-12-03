@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回線記録</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --font-anthropic-sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-anthropic-serif: "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  --cds-gap-xs: 2px; --cds-gap-sm: 6px; --cds-gap-md: 12px; --cds-gap-xl: 32px;
+  --cds-pad-md: 10px; --cds-pad-lg: 16px; --cds-radius: 8px;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 14px; --cds-font-size-heading: 17px; --cds-font-size-title: 28px;
+  --cds-font-weight-medium: 600;
+  --color-fg: #1d1d1b; --color-fg-muted: #6b6a66; --color-bg: #faf9f6; --color-panel: #ffffff; --color-border-line: #e3e1da; --color-bad: #c0392b;
+  --cds-text-secondary: #6b6a66; --cds-chart-axis: #b9b7b0; --cds-chart-grid: #ecebe6; --cds-chart-muted: #9a988f; --cds-chart-reference: #6b6a66;
+  --cds-chart-status-critical: #d03b2f; --cds-surface-popover: #ffffff; --cds-border: #dddbd3; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.12);
+  --nw-c0: #2f6fd6; --nw-c1: #e0702a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fg: #ecebe6; --color-fg-muted: #a3a19a; --color-bg: #121211; --color-panel: #1c1c1a; --color-border-line: #33322f; --color-bad: #f0786b;
+    --cds-text-secondary: #a3a19a; --cds-chart-axis: #55534e; --cds-chart-grid: #2a2a27; --cds-chart-muted: #8a8880; --cds-chart-reference: #a3a19a;
+    --cds-chart-status-critical: #f05a4c; --cds-surface-popover: #23231f; --cds-border: #3a3935; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
+    --nw-c0: #5b9bf0; --nw-c1: #f08f4f;
+  }
+}
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
+.nw { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  .nw { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .nw-head { display: grid; gap: var(--cds-gap-sm); }
+  .nw-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .nw-lede { margin: 0; max-width: 46em; line-height: 1.7; }
+  .nw-lede b { font-variant-numeric: tabular-nums; }
+  .nw-where { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .nw-alert { margin: 0; padding: var(--cds-pad-md); border: 1px solid var(--color-bad); border-radius: var(--cds-radius); color: var(--color-bad); }
+  .nw-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+  .nw-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-xs); min-width: 0; }
+  .nw-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .nw-tile-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nw-tile-unit { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); margin-left: .2em; }
+  .nw-tile-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  [hidden] { display: none !important; }
+  .nw-sec { display: grid; gap: var(--cds-gap-sm); min-width: 0; }
+  .nw-sec h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .nw-sec p { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.6; max-width: 52em; }
+  .nw-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .nw-key { display: inline-flex; align-items: center; gap: 6px; }
+  .nw-sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .nw-sw-fail { width: 3px; height: 10px; background: var(--cds-chart-status-critical); }
+  .nw-sw-night { width: 14px; height: 10px; background: var(--cds-chart-muted); opacity: .35; }
+  .nw-chart { position: relative; min-height: 210px; min-width: 0; }
+  .nw-chart svg { display: block; width: 100%; }
+  .nw-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .nw-chart .domain { stroke: var(--cds-chart-axis); }
+  .nw-chart .tick line { stroke: var(--cds-chart-grid); }
+  .nw-msg { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-md) 0; }
+  .nw-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 10px; font-size: var(--cds-font-size-caption); white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+  .nw-tip-t { color: var(--cds-text-secondary); margin-bottom: 2px; }
+  .nw-table-wrap { overflow-x: auto; }
+  .nw-table { border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+  .nw-table th, .nw-table td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--color-border-line); }
+  .nw-table th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .nw-mode { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md); }
+  .nw-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+  .nw-seg button { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 14px; border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+  .nw-seg button + button { border-left: 1px solid var(--color-border-line); }
+  .nw-seg button[aria-pressed="true"] { background: var(--color-panel); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .nw-mode-note { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .nw-date { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .nw-date input { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 4px 8px; }
+  .nw-notes summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .nw-notes ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; line-height: 1.7; color: var(--color-fg-muted); max-width: 52em; }
+</style>
+<script src="d3.v7.min.js"></script>
+<script>
+  // claude.ai のダッシュボードと同じ書き方で動くよう、dash の最小限の代わりを置く。
+  // CSV は netwatch serve が記録から作る。1 分ごとに読み直す。
+  (function () {
+    const css = getComputedStyle(document.documentElement);
+    const store = { minutes: { status: 'loading', data: [] }, downloads: { status: 'loading', data: [] }, dhcp: { status: 'loading', data: [] }, speedtests: { status: 'loading', data: [] } };
+    const calcs = {}, draws = [], hooks = [];
+    let calcVals = {}, view = store;
+    // 期間: 'all' | 'today' | 'yesterday' | 'YYYY-MM-DD'
+    window.nwPeriod = 'all';
+    // 記録の場所: ?site=ID（無ければ、サーバーが最初の場所を返す）
+    window.nwSite = (new URLSearchParams(location.search).get('site') || '').replace(/[^0-9A-Za-z_-]/g, '');
+    // ページの設定（/config.json）。読めるまでは空
+    window.nwConfig = { sites: {}, probe: { external: ['1.1.1.1', '8.8.8.8'], public_dns: '8.8.8.8' } };
+    window.nwSiteConf = () => (window.nwConfig.sites || {})[window.nwSite] || {};
+    { const q = new URLSearchParams(location.search).get('date'); if (q && /^(today|yesterday|24h|\d{4}-\d{2}-\d{2})$/.test(q)) window.nwPeriod = q; }
+    const ymd = d3.timeFormat('%Y-%m-%d');
+    window.nwPeriodDate = () => {
+      const p = window.nwPeriod;
+      if (p === 'all' || p === '24h') return null;
+      if (p === 'today') return ymd(new Date());
+      if (p === 'yesterday') return ymd(d3.timeDay.offset(d3.timeDay.floor(new Date()), -1));
+      return p;
+    };
+    window.dash = {
+      colors: [css.getPropertyValue('--nw-c0').trim() || '#2f6fd6', css.getPropertyValue('--nw-c1').trim() || '#e0702a'],
+      data: (id) => calcVals[id] || view[id] || { status: 'missing', data: [] },
+      calc: (id, spec) => { calcs[id] = spec; },
+      draw: (name, fn) => { draws.push([name, fn]); },
+      onData: (fn) => { hooks.push(fn); },
+    };
+    function render() {
+      const day = window.nwPeriodDate();
+      const last24 = window.nwPeriod === '24h';
+      const now = new Date(), from = d3.timeHour.offset(now, -24), fromS = d3.timeFormat('%Y-%m-%d %H:%M')(from);
+      const keep = day ? (r) => (r.time || '').startsWith(day) : last24 ? (r) => (r.time || '') >= fromS : null;
+      view = {};
+      for (const [id, s] of Object.entries(store)) view[id] = keep && s.status === 'ok' ? { ...s, data: s.data.filter(keep) } : s;
+      window.nwDomain = day ? [d3.timeParse('%Y-%m-%d')(day), d3.timeDay.offset(d3.timeParse('%Y-%m-%d')(day), 1)] : last24 ? [from, now] : null;
+      calcVals = {};
+      for (const [id, spec] of Object.entries(calcs)) {
+        const ins = spec.inputs.map((i) => view[i]);
+        if (ins.every((s) => s.status === 'ok')) {
+          try { calcVals[id] = { status: 'ok', data: spec.fn(...ins.map((s) => s.data)) }; } catch (e) { console.error(e); calcVals[id] = { status: 'error', data: null }; }
+        } else calcVals[id] = { status: ins.some((s) => s.status === 'error') ? 'error' : 'loading', data: null };
+      }
+      for (const [name, fn] of draws) document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => { try { fn(el); } catch (e) { console.error(name, e); } });
+      for (const fn of hooks) { try { fn(); } catch (e) { console.error(e); } }
+      syncPeriod();
+    }
+    window.nwRender = () => render();
+    // 期間の選択欄を今の状態に合わせる（カレンダーの範囲は記録のある日まで）
+    function syncPeriod() {
+      const m = store.minutes.status === 'ok' ? store.minutes.data : [];
+      const inp = document.getElementById('periodDate');
+      const day = window.nwPeriodDate();
+      if (inp) {
+        if (m.length) { inp.min = m[0].time.slice(0, 10); inp.max = m[m.length - 1].time.slice(0, 10); }
+        inp.value = day || '';
+      }
+      const td = ymd(new Date()), yd = ymd(d3.timeDay.offset(d3.timeDay.floor(new Date()), -1));
+      const on = { all: window.nwPeriod === 'all', '24h': window.nwPeriod === '24h', today: day === td, yesterday: day === yd };
+      document.querySelectorAll('#period [data-period]').forEach((b) => b.setAttribute('aria-pressed', String(!!on[b.dataset.period])));
+      const note = document.getElementById('periodNote');
+      if (note) note.textContent = window.nwPeriod === '24h' ? '今から 24 時間前までを表示中' : day ? `${d3.timeFormat('%-m月%-d日')(d3.timeParse('%Y-%m-%d')(day))} の 0 時〜24 時を表示中` : '記録の全期間を表示中';
+    }
+    function setPeriod(p) { window.nwPeriod = p; render(); }
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#period [data-period]'); if (b) setPeriod(b.dataset.period); });
+    document.addEventListener('change', (e) => { if (e.target && e.target.id === 'periodDate') setPeriod(e.target.value || 'all'); });
+    async function load() {
+      await Promise.all(Object.keys(store).map(async (id) => {
+        try {
+          const r = await fetch(`${id}.csv?site=${encodeURIComponent(window.nwSite)}&t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) throw new Error(r.status);
+          store[id] = { status: 'ok', data: d3.csvParse(await r.text()) };
+        } catch (e) { if (store[id].status !== 'ok') store[id] = { status: 'error', data: [] }; }
+      }));
+      const u = document.getElementById('updated');
+      if (u) u.textContent = `最終読み込み ${d3.timeFormat('%-m/%-d %H:%M:%S')(new Date())}（1 分ごとに自動で読み直します）`;
+      render();
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      load();
+      setInterval(load, 60000);
+      let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
+    });
+  })();
+</script>
+</head>
+<body>
+
+
+<div class="nw" data-read lang="ja">
+  <header class="nw-head" id="top">
+    <h1 class="nw-title" id="pageTitle">回線記録</h1>
+    <p class="nw-where" id="updated">読み込み中…</p>
+    <nav class="nw-mode" id="sites" hidden><div class="nw-seg" role="group" aria-label="記録の場所"></div></nav>
+    <p class="nw-where" id="siteNow" hidden></p>
+    <p class="nw-where"><span id="siteWhere">1 分ごとに測った記録。</span><span data-draw="span" data-source="summary" data-field="from" data-row="0">—</span> から <span data-draw="spanTo" data-source="summary" data-field="to" data-row="0">—</span> まで。</p>
+    <p class="nw-lede">ルーター<span class="nw-router"></span>までの応答は中央値 <b data-draw="leadGw" data-source="summary" data-field="gw_med_ms" data-row="0">—</b> ms、外部までは <b data-draw="leadExt" data-source="summary" data-field="ext_med_ms" data-row="0">—</b> ms。ダウンロードは中央値 <b data-draw="leadDl" data-source="summary" data-field="dl_med_mbps" data-row="0">—</b> Mbps、いちばん遅い回で <b data-draw="leadDlMin" data-source="summary" data-field="dl_min_mbps" data-row="0">—</b> Mbps。DHCP で答えたサーバーは <b data-draw="leadSrv" data-source="summary" data-field="dhcp_servers" data-row="0">—</b> 台。</p>
+    <p class="nw-alert" id="rogue" hidden>DHCP に答えたサーバーが 2 台以上あります。下の表で、ふだんのルーター以外のサーバーが答えていないか確認してください。</p>
+  </header>
+
+  <div class="nw-mode" id="mode">
+    <div class="nw-seg" role="group" aria-label="グラフの見せ方">
+      <button type="button" data-mode="time" aria-pressed="true">時系列</button>
+      <button type="button" data-mode="hour" aria-pressed="false">時間帯別</button>
+    </div>
+    <p class="nw-mode-note" id="modeNote">記録した順に並べたもの。</p>
+  </div>
+
+  <div class="nw-mode" id="period">
+    <div class="nw-seg" role="group" aria-label="表示する期間">
+      <button type="button" data-period="all" aria-pressed="true">全期間</button>
+      <button type="button" data-period="24h" aria-pressed="false">過去24時間</button>
+      <button type="button" data-period="today" aria-pressed="false">今日</button>
+      <button type="button" data-period="yesterday" aria-pressed="false">昨日</button>
+    </div>
+    <label class="nw-date"><span>日付を選ぶ</span> <input type="date" id="periodDate"></label>
+    <p class="nw-mode-note" id="periodNote">記録の全期間を表示中</p>
+  </div>
+
+  <section class="nw-tiles" id="tiles">
+    <div class="nw-tile" id="tile-gw">
+      <span class="nw-tile-label">ルーターまで（中央値）</span>
+      <span class="nw-tile-value"><span data-draw="tGw" data-source="summary" data-field="gw_med_ms" data-row="0">—</span><span class="nw-tile-unit">ms</span></span>
+      <span class="nw-tile-note">取りこぼしのあった分 <span data-draw="tGwLoss" data-source="summary" data-field="gw_loss_minutes" data-row="0">—</span> 分</span>
+    </div>
+    <div class="nw-tile" id="tile-ext">
+      <span class="nw-tile-label">外部まで（中央値）</span>
+      <span class="nw-tile-value"><span data-draw="tExt" data-source="summary" data-field="ext_med_ms" data-row="0">—</span><span class="nw-tile-unit">ms</span></span>
+      <span class="nw-tile-note">取りこぼしのあった分 <span data-draw="tExtLoss" data-source="summary" data-field="ext_loss_minutes" data-row="0">—</span> 分</span>
+    </div>
+    <div class="nw-tile" id="tile-dns">
+      <span class="nw-tile-label">DNS（ルーター経由）の失敗</span>
+      <span class="nw-tile-value"><span data-draw="tDns" data-source="summary" data-field="dns_gw_fail" data-row="0">—</span><span class="nw-tile-unit">回</span></span>
+      <span class="nw-tile-note"><span data-draw="tMin" data-source="summary" data-field="minutes" data-row="0">—</span> 回の問い合わせ中</span>
+    </div>
+    <div class="nw-tile" id="tile-dl">
+      <span class="nw-tile-label">ダウンロード（中央値）</span>
+      <span class="nw-tile-value"><span data-draw="tDl" data-source="summary" data-field="dl_med_mbps" data-row="0">—</span><span class="nw-tile-unit">Mbps</span></span>
+      <span class="nw-tile-note">30 分おき、失敗 <span data-draw="tDlFail" data-source="summary" data-field="dl_fail" data-row="0">—</span> 回</span>
+    </div>
+  </section>
+
+  <section class="nw-sec" id="wifi" hidden>
+    <h2>無線の電波の強さ</h2>
+    <p>つながっている AP からの電波（dBm）。0 に近いほど強い。-67 くらいまでなら動画も平気、-75 より下は不安定になりやすい。マウスを当てると、つながっていた SSID と帯域（2.4／5GHz）、受信のリンク速度が出る。</p>
+    <div class="nw-legend"><span class="nw-key"><span class="nw-sw" data-sw="0"></span>電波（dBm）</span><span class="nw-key"><span class="nw-sw nw-sw-fail"></span>-75 dBm より弱かった分</span><span class="nw-key"><span class="nw-sw nw-sw-night"></span>深夜 1〜6 時</span></div>
+    <div class="nw-chart" data-draw="chartWifi" data-source="minutes"></div>
+  </section>
+
+  <section class="nw-sec" id="gw">
+    <h2>ルーター<span class="nw-router"></span>までの応答</h2>
+    <p>1 秒おきに約 55 回（ほぼ 1 分間）ping した平均。ルーター自体が詰まったり固まったりすると、ここが跳ね上がるか、取りこぼしが出る。</p>
+    <div class="nw-legend"><span class="nw-key"><span class="nw-sw" data-sw="0"></span>応答（ms）</span><span class="nw-key"><span class="nw-sw nw-sw-fail"></span>取りこぼしがあった分</span><span class="nw-key"><span class="nw-sw nw-sw-night"></span>深夜 1〜6 時</span><span class="nw-key">↑ 数字＝目盛りの上限を超えた値（ms）</span></div>
+    <div class="nw-chart" data-draw="chartGw" data-source="minutes"></div>
+  </section>
+
+  <section class="nw-sec" id="ext">
+    <h2>外部（<span class="nw-ext">1.1.1.1 と 8.8.8.8</span>）までの応答</h2>
+    <p>外部への ping の平均。ルーターまでは平気でここだけ悪いなら、回線側か、ルーターの外とのつなぎ（NAT など）が怪しい。</p>
+    <div class="nw-legend"><span class="nw-key"><span class="nw-sw" data-sw="0"></span>応答（ms）</span><span class="nw-key"><span class="nw-sw nw-sw-fail"></span>取りこぼしがあった分</span><span class="nw-key"><span class="nw-sw nw-sw-night"></span>深夜 1〜6 時</span><span class="nw-key">↑ 数字＝目盛りの上限を超えた値（ms）</span></div>
+    <div class="nw-chart" data-draw="chartExt" data-source="minutes"></div>
+  </section>
+
+  <section class="nw-sec" id="dns">
+    <h2>名前の問い合わせ（DNS）の応答</h2>
+    <p>www.google.com を引くのにかかった時間。ルーター経由だけが失敗するなら、ルーターの DNS 中継の不調。</p>
+    <div class="nw-legend"><span class="nw-key"><span class="nw-sw" data-sw="0"></span>ルーター経由（ms）</span><span class="nw-key"><span class="nw-sw" data-sw="1"></span><span class="nw-pubdns">8.8.8.8</span> 直接（ms）</span><span class="nw-key"><span class="nw-sw nw-sw-fail"></span>ルーター経由が失敗した分</span><span class="nw-key">↑ 数字＝目盛りの上限を超えた値（ms）</span></div>
+    <div class="nw-chart" data-draw="chartDns" data-source="minutes"></div>
+  </section>
+
+  <section class="nw-sec" id="dl">
+    <h2>ダウンロード速度</h2>
+    <p>30 分おきに 25MB を落とした速さ。家の中の LAN が 1G なら、上限は 1000 Mbps 弱。</p>
+    <div class="nw-legend"><span class="nw-key"><span class="nw-sw" data-sw="0"></span>速度（Mbps）</span><span class="nw-key"><span class="nw-sw nw-sw-fail"></span>失敗した回</span></div>
+    <div class="nw-chart" data-draw="chartDl" data-source="downloads"></div>
+  </section>
+
+  <section class="nw-sec" id="speedtest">
+    <h2>Speedtest（下り・上り）</h2>
+    <p>スマホやパソコンの Speedtest アプリと同じ仕組み（Ookla 公式のコマンド版）で、3 時間おきに測った速さ。サーバーは毎回 Speedtest が自動で選ぶ。マウスを当てると、ping・測定中の遅延・サーバー名も出る。</p>
+    <details class="nw-notes">
+      <summary>ダウンロード速度が 2 種類ある理由</summary>
+      <ul>
+        <li><b>上の「ダウンロード速度」</b>（30 分おき）は、Cloudflare から 25MB のファイルを 1 本の接続で落とした速さ。データが小さく、回線の負担が少ないので、こまめに測って「いつ遅くなったか」を見つけるのに向いている。ただ 1 本の接続で、立ち上がりの時間も含むので、回線の上限よりは低めに出る。</li>
+        <li><b>この「Speedtest」</b>（3 時間おき）は、いつも使っているアプリと同じ基準。近くのサーバーと何本も同時につないで、約 10 秒間、全力で流した速さを測るので、回線の上限に近い数字が出る。アプリで測った値とそのまま比べられる。</li>
+        <li>Speedtest は 1 回で数百 MB〜1GB ほど使い、その約 10 秒はほかの住人の通信を少し押しのける。共用の回線なので、回数を絞っている。複数の場所で測るときは、ぶつからないように時刻をずらしている。</li>
+        <li>なので、2 つの数字が違うのは正常。<b>変化を見るなら上のグラフ、アプリとの比較や「本当の上限」を見るならこのグラフ</b>、と使い分ける。</li>
+      </ul>
+    </details>
+    <div class="nw-legend"><span class="nw-key"><span class="nw-sw" data-sw="0"></span>下り（Mbps）</span><span class="nw-key"><span class="nw-sw" data-sw="1"></span>上り（Mbps）</span><span class="nw-key"><span class="nw-sw nw-sw-fail"></span>失敗した回</span></div>
+    <div class="nw-chart" data-draw="chartSt" data-source="speedtests"></div>
+  </section>
+
+  <section class="nw-sec" id="dhcp">
+    <h2>DHCP で答えたサーバー</h2>
+    <p>5 分おきに「IP アドレスをください」と問い合わせて、答えたサーバーを数えたもの（リースは受け取らない）。他の端末向けの返事も聞こえた分は数えている。野良 DHCP がいれば、ここに 2 行目が出る。</p>
+    <div class="nw-table-wrap">
+      <table class="nw-table" data-source="dhcp_servers" data-row-key="server_id">
+        <thead><tr><th data-field="server_id">サーバー</th><th data-field="probe_answers">問い合わせへの返事</th><th data-field="overheard">他の端末向けに聞こえた返事</th></tr></thead>
+        <tbody data-draw="dhcpRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="nw-notes" id="notes">
+    <summary>この記録で分かること・分からないこと</summary>
+    <ul id="notesList">
+      <li>ダウンロードを測っている 1 分間は、ルーターへの ping に小さな取りこぼしが出ることがあります。測定そのものが回線を使うためです。</li>
+      <li>深夜 1:00〜5:59 は灰色の帯で示しています。ルーターの自動更新などで再起動しやすい時間帯です。</li>
+      <li>つながらなくなった時刻が分かれば、その時間のグラフと突き合わせられます。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+  const num = (v) => (v === '' || v == null ? null : +v);
+  const med = (a) => (a.length ? d3.median(a) : null);
+  const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+
+  dash.calc('summary', {
+    inputs: ['minutes', 'downloads', 'dhcp'],
+    title: '記録のまとめ',
+    description: '1 分ごとの記録とダウンロード・DHCP の記録から、期間・中央値・回数を出したもの',
+    fn: (minutes, downloads, dhcp) => {
+      const gw = minutes.map((r) => num(r.gw_ms)).filter((v) => v != null);
+      const ext = minutes.map((r) => num(r.ext_ms)).filter((v) => v != null);
+      const dl = downloads.map((r) => num(r.mbps)).filter((v) => v != null);
+      return [{
+        from: minutes.length ? minutes[0].time : null,
+        to: minutes.length ? minutes[minutes.length - 1].time : null,
+        minutes: minutes.length,
+        gw_med_ms: r2(med(gw)),
+        ext_med_ms: r2(med(ext)),
+        gw_loss_minutes: minutes.filter((r) => num(r.gw_loss_pct) > 0).length,
+        ext_loss_minutes: minutes.filter((r) => num(r.ext_loss_pct) > 0).length,
+        dns_gw_fail: minutes.filter((r) => r.dns_gw_fail === '1').length,
+        dl_med_mbps: dl.length ? Math.round(med(dl)) : null,
+        dl_min_mbps: dl.length ? Math.round(d3.min(dl)) : null,
+        dl_fail: downloads.filter((r) => num(r.mbps) == null).length,
+        dhcp_servers: new Set(dhcp.map((r) => r.server_id).filter(Boolean)).size,
+      }];
+    },
+  });
+
+  dash.calc('dhcp_servers', {
+    inputs: ['dhcp'],
+    title: 'DHCP サーバーごとの返事の数',
+    description: 'DHCP の返事を、答えたサーバーごとに、自分の問い合わせへの返事と他の端末向けの返事に分けて数えたもの',
+    fn: (dhcp) => d3.rollups(dhcp.filter((r) => r.server_id), (rs) => rs, (r) => r.server_id).map(([server_id, rs]) => ({
+      server_id,
+      probe_answers: rs.filter((r) => r.via === 'probe').length,
+      overheard: rs.filter((r) => r.via === 'passive').length,
+    })),
+  });
+
+  // 凡例の色
+  dash.onData(() => {
+    document.querySelectorAll('[data-sw]').forEach((el) => { el.style.background = dash.colors[+el.dataset.sw]; });
+    const s = dash.data('summary');
+    const al = document.querySelectorAll('#rogue');
+    al.forEach((el) => { el.hidden = !(s.status === 'ok' && s.data[0] && s.data[0].dhcp_servers > 1); });
+  });
+
+  // まとめの数字
+  const fields = {
+    span: 'from', spanTo: 'to', leadGw: 'gw_med_ms', leadExt: 'ext_med_ms', leadDl: 'dl_med_mbps', leadDlMin: 'dl_min_mbps', leadSrv: 'dhcp_servers',
+    tGw: 'gw_med_ms', tGwLoss: 'gw_loss_minutes', tExt: 'ext_med_ms', tExtLoss: 'ext_loss_minutes', tDns: 'dns_gw_fail', tMin: 'minutes', tDl: 'dl_med_mbps', tDlFail: 'dl_fail',
+  };
+  const fmtTime = (s) => { const t = d3.timeParse('%Y-%m-%d %H:%M')(s); return t ? d3.timeFormat('%-m/%-d %H:%M')(t) : s; };
+  for (const [name, f] of Object.entries(fields)) {
+    dash.draw(name, (el) => {
+      const s = dash.data('summary');
+      const v = s.status === 'ok' && s.data[0] ? s.data[0][f] : null;
+      el.textContent = v == null ? '—' : (f === 'from' || f === 'to' ? fmtTime(v) : String(v));
+    });
+  }
+
+  // 時系列グラフ（共通）
+  // 場所ごとの出来事（グラフに縦の点線で出す）
+  // 中身は config.json の sites.<ID>.events から入れる
+  window.nwEvents = {};
+  window.nwMode = 'time';
+  try { if (localStorage.getItem('nwMode') === 'hour') window.nwMode = 'hour'; } catch (e) {}
+  { const q = new URLSearchParams(location.search).get('mode'); if (q === 'hour' || q === 'time') window.nwMode = q; }
+  // 時間帯別は何日分でも重ねて見るものなので、選んだら期間は全期間にする
+  if (window.nwMode === 'hour') window.nwPeriod = 'all';
+  const nwCharts = new Map();
+  window.nwChart = function (el, opts) {
+    nwCharts.set(el, opts);
+    if (window.nwMode === 'hour') return nwHourChart(el, opts);
+    const src = dash.data(opts.source);
+    if (src.status !== 'ok') {
+      el.replaceChildren();
+      const m = document.createElement('div');
+      m.className = 'nw-msg';
+      m.textContent = src.status === 'error' ? 'このグラフのデータを読み込めませんでした。' : src.status === 'loading' ? '読み込み中…' : '—';
+      el.append(m);
+      return;
+    }
+    const parse = d3.timeParse('%Y-%m-%d %H:%M');
+    const data = src.data.map((r) => ({ t: parse(r.time), r })).filter((d) => d.t);
+    el.replaceChildren();
+    if (!data.length) { const m = document.createElement('div'); m.className = 'nw-msg'; m.textContent = 'まだ記録がありません。'; el.append(m); return; }
+    const W = Math.max(280, el.clientWidth || 600), H = 210, M = { t: 14, r: 12, b: 26, l: 44 };
+    const x = d3.scaleTime().domain(window.nwDomain || d3.extent(data, (d) => d.t)).range([M.l, W - M.r]);
+    // 1 回だけ飛び抜けた値で全体がつぶれないよう、上位 1% の 3 倍を目盛りの上限にする。
+    // 上限を超えた値は上端に「↑ 数値」で示す（線は上端で止める）。
+    const vals = data.flatMap((d) => opts.series.map((s) => num(d.r[s.key]))).filter((v) => v != null).sort(d3.ascending);
+    let ymax = vals.length ? vals[vals.length - 1] : 1;
+    if (opts.clip && vals.length) { const c = (d3.quantile(vals, 0.99) || 0) * 3; if (c > 0 && ymax > c) ymax = c; }
+    const y = d3.scaleLinear().domain(opts.domain || [0, (ymax || 1) * 1.1]).nice().range([H - M.b, M.t]);
+    const top = y.domain()[1];
+    const yv = (v) => y(Math.min(v, top));
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', opts.aria);
+
+    // 深夜 1〜6 時の帯
+    if (opts.night !== false) {
+      const [a, b] = x.domain();
+      for (let day = d3.timeDay.floor(a); day <= b; day = d3.timeDay.offset(day, 1)) {
+        const s = d3.timeHour.offset(day, 1), e = d3.timeHour.offset(day, 6);
+        const x0 = x(s < a ? a : s), x1 = x(e > b ? b : e);
+        if (x1 > x0) svg.append('rect').attr('x', x0).attr('width', x1 - x0).attr('y', M.t).attr('height', H - M.b - M.t).style('fill', 'var(--cds-chart-muted)').style('opacity', 0.18);
+      }
+    }
+    const span = x.domain()[1] - x.domain()[0];
+    const tf = (t) => (t.getHours() === 0 && t.getMinutes() === 0 ? d3.timeFormat('%-m/%-d')(t) : d3.timeFormat('%H:%M')(t));
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - M.l) / 80))).tickFormat(tf).tickSizeOuter(0));
+    svg.append('g').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - M.l - M.r))).call((g) => g.select('.domain').remove());
+
+    // 出来事の印（設定を変えた時刻など）。縦の点線と短い説明
+    {
+      const [a, b] = x.domain();
+      for (const ev of (window.nwEvents[window.nwSite] || [])) {
+        const t = d3.timeParse('%Y-%m-%d %H:%M')(ev.t);
+        if (!t || t < a || t > b) continue;
+        const ex = x(t);
+        svg.append('line').attr('x1', ex).attr('x2', ex).attr('y1', M.t).attr('y2', H - M.b)
+          .style('stroke', 'var(--color-fg-muted)').style('stroke-width', 1.2).style('stroke-dasharray', '4 3');
+        svg.append('text').attr('x', ex > W - 140 ? ex - 4 : ex + 4).attr('y', H - M.b - 6)
+          .attr('text-anchor', ex > W - 140 ? 'end' : 'start')
+          .style('fill', 'var(--color-fg-muted)').style('font-size', '11px').style('font-weight', 600)
+          .text(`${d3.timeFormat('%-m/%-d %H:%M')(t)} ${ev.label}`);
+      }
+    }
+
+    opts.series.forEach((s, i) => {
+      const pts = data.filter((d) => num(d.r[s.key]) != null);
+      if (opts.points) {
+        svg.append('path').datum(pts).attr('d', d3.line().x((d) => x(d.t)).y((d) => yv(num(d.r[s.key])))).style('fill', 'none').style('stroke', dash.colors[i]).style('stroke-width', 1.5).style('opacity', 0.5);
+        svg.append('g').selectAll('circle').data(pts).join('circle').attr('cx', (d) => x(d.t)).attr('cy', (d) => yv(num(d.r[s.key]))).attr('r', 3.5).style('fill', dash.colors[i]);
+      } else {
+        svg.append('path').datum(data).attr('d', d3.line().defined((d) => num(d.r[s.key]) != null).x((d) => x(d.t)).y((d) => yv(num(d.r[s.key])))).style('fill', 'none').style('stroke', dash.colors[i]).style('stroke-width', 1.4);
+      }
+      const over = data.filter((d) => num(d.r[s.key]) != null && num(d.r[s.key]) > top);
+      svg.append('g').selectAll('text').data(over).join('text')
+        .attr('x', (d) => x(d.t)).attr('y', M.t + 11 + i * 12)
+        .attr('text-anchor', (d) => (x(d.t) > W - 60 ? 'end' : x(d.t) < M.l + 30 ? 'start' : 'middle'))
+        .style('fill', dash.colors[i]).style('font-size', '11px').style('font-weight', 600)
+        .text((d) => `↑${Math.round(num(d.r[s.key]))}`);
+    });
+    if (opts.fail) {
+      const bad = data.filter((d) => opts.fail(d.r));
+      svg.append('g').selectAll('rect').data(bad).join('rect').attr('x', (d) => x(d.t) - 1).attr('width', 2.5).attr('y', M.t - 10).attr('height', 8).style('fill', 'var(--cds-chart-status-critical)');
+    }
+
+    // ツールチップ
+    const tip = document.createElement('div');
+    tip.className = 'nw-tip';
+    tip.hidden = true;
+    el.append(tip);
+    const guide = svg.append('line').attr('y1', M.t).attr('y2', H - M.b).style('stroke', 'var(--cds-chart-reference)').style('opacity', 0);
+    const bis = d3.bisector((d) => d.t).center;
+    svg.append('rect').attr('x', M.l).attr('y', M.t).attr('width', W - M.l - M.r).attr('height', H - M.t - M.b).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const scale = el.clientWidth / W;
+        const d = data[bis(data, x.invert(px))];
+        if (!d) return;
+        guide.attr('x1', x(d.t)).attr('x2', x(d.t)).style('opacity', 1);
+        tip.replaceChildren();
+        const head = document.createElement('div');
+        head.className = 'nw-tip-t';
+        head.textContent = d3.timeFormat('%-m/%-d %H:%M')(d.t);
+        tip.append(head);
+        for (const line of opts.tip(d.r)) { const l = document.createElement('div'); l.textContent = line; tip.append(l); }
+        tip.hidden = false;
+        const left = x(d.t) * scale;
+        const tw = tip.offsetWidth;
+        tip.style.left = `${Math.min(Math.max(0, left + 10), el.clientWidth - tw)}px`;
+        tip.style.top = '4px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; guide.style('opacity', 0); });
+  };
+
+  // 時間帯別グラフ: 何日分の記録でも 0〜24 時の 1 本の軸に重ねる。
+  // 太線＝その時間帯（1 時間ごと）の中央値、薄い点＝1 回ごとの値、赤＝取りこぼし・失敗のあった回数。
+  window.nwHourChart = function (el, opts) {
+    const src = dash.data(opts.source);
+    el.replaceChildren();
+    if (src.status !== 'ok') {
+      const m = document.createElement('div'); m.className = 'nw-msg';
+      m.textContent = src.status === 'error' ? 'このグラフのデータを読み込めませんでした。' : src.status === 'loading' ? '読み込み中…' : '—';
+      el.append(m); return;
+    }
+    const parse = d3.timeParse('%Y-%m-%d %H:%M');
+    const data = src.data.map((r) => ({ t: parse(r.time), r })).filter((d) => d.t).map((d) => ({ ...d, h: d.t.getHours(), tod: d.t.getHours() + d.t.getMinutes() / 60 }));
+    if (!data.length) { const m = document.createElement('div'); m.className = 'nw-msg'; m.textContent = 'まだ記録がありません。'; el.append(m); return; }
+    const W = Math.max(280, el.clientWidth || 600), H = 210, M = { t: 14, r: 12, b: 26, l: 44 };
+    const x = d3.scaleLinear().domain([0, 24]).range([M.l, W - M.r]);
+    const vals = data.flatMap((d) => opts.series.map((s) => num(d.r[s.key]))).filter((v) => v != null).sort(d3.ascending);
+    let ymax = vals.length ? vals[vals.length - 1] : 1;
+    if (opts.clip && vals.length) { const c = (d3.quantile(vals, 0.99) || 0) * 3; if (c > 0 && ymax > c) ymax = c; }
+    const y = d3.scaleLinear().domain(opts.domain || [0, (ymax || 1) * 1.1]).nice().range([H - M.b, M.t]);
+    const top = y.domain()[1];
+    const yv = (v) => y(Math.min(v, top));
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', opts.aria + '（時間帯別）');
+    svg.append('rect').attr('x', x(1)).attr('width', x(6) - x(1)).attr('y', M.t).attr('height', H - M.b - M.t).style('fill', 'var(--cds-chart-muted)').style('opacity', 0.18);
+    const step = W < 480 ? 6 : 3;
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).tickValues(d3.range(0, 25, step)).tickFormat((v) => `${v}時`).tickSizeOuter(0));
+    svg.append('g').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - M.l - M.r))).call((g) => g.select('.domain').remove());
+
+    const byHour = d3.range(24).map((h) => data.filter((d) => d.h === h));
+    opts.series.forEach((s, i) => {
+      const pts = data.filter((d) => num(d.r[s.key]) != null);
+      svg.append('g').selectAll('circle').data(pts).join('circle')
+        .attr('cx', (d) => x(d.tod)).attr('cy', (d) => yv(num(d.r[s.key]))).attr('r', opts.points ? 3 : 1.3)
+        .style('fill', dash.colors[i]).style('opacity', opts.points ? 0.45 : 0.22);
+      const meds = byHour.map((rs, h) => ({ h, v: med(rs.map((d) => num(d.r[s.key])).filter((v) => v != null)) }));
+      svg.append('path').datum(meds).attr('d', d3.line().defined((d) => d.v != null).x((d) => x(d.h + 0.5)).y((d) => yv(d.v)))
+        .style('fill', 'none').style('stroke', dash.colors[i]).style('stroke-width', 2.2);
+      const over = pts.filter((d) => num(d.r[s.key]) > top);
+      svg.append('g').selectAll('text').data(over).join('text')
+        .attr('x', (d) => x(d.tod)).attr('y', M.t + 11 + i * 12)
+        .attr('text-anchor', (d) => (x(d.tod) > W - 60 ? 'end' : x(d.tod) < M.l + 30 ? 'start' : 'middle'))
+        .style('fill', dash.colors[i]).style('font-size', '11px').style('font-weight', 600)
+        .text((d) => `↑${Math.round(num(d.r[s.key]))}`);
+    });
+    if (opts.fail) {
+      const cnt = byHour.map((rs, h) => ({ h, n: rs.filter((d) => opts.fail(d.r)).length })).filter((d) => d.n > 0);
+      svg.append('g').selectAll('rect').data(cnt).join('rect').attr('x', (d) => x(d.h + 0.5) - 1).attr('width', 2.5).attr('y', M.t - 10).attr('height', 8).style('fill', 'var(--cds-chart-status-critical)');
+      svg.append('g').selectAll('text').data(cnt.filter((d) => d.n > 1)).join('text').attr('x', (d) => x(d.h + 0.5) + 4).attr('y', M.t - 3)
+        .style('fill', 'var(--cds-chart-status-critical)').style('font-size', '10px').text((d) => `×${d.n}`);
+    }
+
+    const days = new Set(data.map((d) => d3.timeFormat('%Y-%m-%d')(d.t))).size;
+    const tip = document.createElement('div'); tip.className = 'nw-tip'; tip.hidden = true; el.append(tip);
+    const guide = svg.append('rect').attr('y', M.t).attr('height', H - M.b - M.t).attr('width', x(1) - x(0)).style('fill', 'var(--cds-chart-reference)').style('opacity', 0);
+    svg.append('rect').attr('x', M.l).attr('y', M.t).attr('width', W - M.l - M.r).attr('height', H - M.t - M.b).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const h = Math.max(0, Math.min(23, Math.floor(x.invert(px))));
+        const rs = byHour[h];
+        guide.attr('x', x(h)).style('opacity', 0.12);
+        tip.replaceChildren();
+        const head = document.createElement('div'); head.className = 'nw-tip-t';
+        const hd = new Set(rs.map((d) => d3.timeFormat('%Y-%m-%d')(d.t))).size;
+        head.textContent = `${h}時台（${hd} 日分・${rs.length} 回）`;
+        tip.append(head);
+        const lines = rs.length ? opts.series.map((s) => {
+          const vs = rs.map((d) => num(d.r[s.key])).filter((v) => v != null);
+          return `${s.name}: 中央値 ${vs.length ? (+med(vs).toFixed(opts.unit === 'Mbps' ? 0 : 2)) : '—'} / 最悪 ${vs.length ? (+(opts.unit === 'Mbps' ? d3.min(vs) : d3.max(vs)).toFixed(opts.unit === 'Mbps' ? 0 : 2)) : '—'} ${opts.unit}`;
+        }) : ['記録なし'];
+        if (opts.fail && rs.length) lines.push(`${opts.failName}: ${rs.filter((d) => opts.fail(d.r)).length} 回`);
+        for (const line of lines) { const l = document.createElement('div'); l.textContent = line; tip.append(l); }
+        tip.hidden = false;
+        const scale = el.clientWidth / W, tw = tip.offsetWidth;
+        tip.style.left = `${Math.min(Math.max(0, x(h + 1) * scale + 6), el.clientWidth - tw)}px`;
+        tip.style.top = '4px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; guide.style('opacity', 0); });
+    const note = document.getElementById('modeNote');
+    if (note && opts.source === 'minutes') note.textContent = `何日分（いまは ${days} 日分）でも 0〜24 時に重ねたもの。太い線は 1 時間ごとの中央値、薄い点は 1 回ごとの値、赤はその時間帯に取りこぼし・失敗があった回数。`;
+  };
+
+  function nwSetMode(m) {
+    window.nwMode = m;
+    try { localStorage.setItem('nwMode', m); } catch (e) {}
+    if (m === 'hour' && window.nwPeriod !== 'all') { window.nwPeriod = 'all'; window.nwRender(); }
+    document.querySelectorAll('#mode [data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    const note = document.getElementById('modeNote');
+    if (note && m === 'time') note.textContent = '記録した順に並べたもの。';
+    for (const [el, opts] of nwCharts) if (el.isConnected) nwChart(el, opts); else nwCharts.delete(el);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#mode [data-mode]'); if (b) nwSetMode(b.dataset.mode); });
+  dash.onData(() => document.querySelectorAll('#mode [data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === window.nwMode))));
+
+  const v = (x, u) => (x === '' || x == null ? '—' : `${(+x).toFixed(2)} ${u}`);
+
+  dash.draw('chartGw', (el) => nwChart(el, {
+    source: 'minutes',
+    clip: true,
+    aria: 'ルーターまでの ping 応答時間の推移（1 分ごと）',
+    series: [{ key: 'gw_ms', name: '応答' }],
+    unit: 'ms', failName: '取りこぼしのあった分',
+    fail: (r) => num(r.gw_loss_pct) > 0,
+    tip: (r) => [`応答 ${v(r.gw_ms, 'ms')}`, `取りこぼし ${r.gw_loss_pct || 0}%`],
+  }));
+  dash.draw('chartExt', (el) => nwChart(el, {
+    source: 'minutes',
+    clip: true,
+    get aria() { return `外部（${window.nwConfig.probe.external.join(' と ')}）までの ping 応答時間の推移（1 分ごと）`; },
+    series: [{ key: 'ext_ms', name: '応答' }],
+    unit: 'ms', failName: '取りこぼしのあった分',
+    fail: (r) => num(r.ext_loss_pct) > 0,
+    tip: (r) => [`応答 ${v(r.ext_ms, 'ms')}`, `取りこぼし ${r.ext_loss_pct || 0}%`],
+  }));
+  dash.draw('chartDns', (el) => nwChart(el, {
+    source: 'minutes',
+    clip: true,
+    get aria() { return `DNS の応答時間の推移。ルーター経由と ${window.nwConfig.probe.public_dns} 直接`; },
+    series: [{ key: 'dns_gw_ms', name: 'ルーター経由' }, { key: 'dns_pub_ms', get name() { return `${window.nwConfig.probe.public_dns} 直接`; } }],
+    unit: 'ms', failName: 'ルーター経由の失敗',
+    fail: (r) => r.dns_gw_fail === '1',
+    tip: (r) => [`ルーター経由 ${r.dns_gw_fail === '1' ? '失敗' : v(r.dns_gw_ms, 'ms')}`, `${window.nwConfig.probe.public_dns} 直接 ${r.dns_pub_fail === '1' ? '失敗' : v(r.dns_pub_ms, 'ms')}`],
+  }));
+  dash.draw('chartDl', (el) => nwChart(el, {
+    source: 'downloads',
+    aria: 'ダウンロード速度の推移（30 分おき）',
+    series: [{ key: 'mbps', name: '速度' }],
+    unit: 'Mbps', failName: '失敗',
+    points: true,
+    fail: (r) => num(r.mbps) == null,
+    tip: (r) => [r.mbps === '' ? `失敗 ${r.error}` : `${Math.round(+r.mbps)} Mbps`],
+  }));
+
+  dash.draw('chartWifi', (el) => nwChart(el, {
+    source: 'minutes',
+    domain: [-90, -30],
+    aria: '無線の電波の強さの推移（1 分ごと、dBm）',
+    series: [{ key: 'wifi_dbm', name: '電波' }],
+    unit: 'dBm', failName: '-75 dBm より弱かった分',
+    fail: (r) => num(r.wifi_dbm) != null && num(r.wifi_dbm) < -75,
+    tip: (r) => r.wifi_dbm === '' ? ['無線の記録なし'] : [`${r.wifi_dbm} dBm`, `${r.wifi_ssid}（${r.wifi_band}GHz）`, `受信リンク ${Math.round(+r.wifi_rx_mbps)} Mbps`],
+  }));
+  dash.onData(() => {
+    // 無線の場所なら、いまつながっている SSID と帯域を出す
+    const m0 = dash.data('minutes');
+    const now = document.getElementById('siteNow');
+    if (now && m0.status === 'ok') {
+      const last = [...m0.data].reverse().find((r) => r.wifi_ssid);
+      // status のある出来事は「いつから、どういう状態か」として並べる（例: 5GHz 固定）
+      const evs = (window.nwEvents[window.nwSite] || []).filter((e) => e.status).map((e) => `${d3.timeFormat('%-m/%-d %H:%M')(d3.timeParse('%Y-%m-%d %H:%M')(e.t))} から ${e.status}`);
+      now.hidden = !last;
+      if (last) now.textContent = `接続先: ${last.wifi_ssid}（いまは ${last.wifi_band}GHz、${last.wifi_dbm} dBm）${evs.length ? '。' + evs.join('、') : ''}`;
+    }
+  });
+  dash.onData(() => {
+    const m = dash.data('minutes');
+    const sec = document.getElementById('wifi');
+    if (sec && m.status === 'ok') {
+      const show = m.data.some((r) => r.wifi_dbm);
+      // 隠れていたあいだに描くと幅が 0 で細くなるので、出したときに描き直す
+      if (show && sec.hidden) { sec.hidden = false; setTimeout(() => window.nwRender(), 0); }
+      else sec.hidden = !show;
+    }
+  });
+
+  // ページの設定と記録の場所の切り替え
+  {
+    const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([get('config.json'), get('sites.json')]).then(([cfg, ids]) => {
+      if (cfg && typeof cfg === 'object') window.nwConfig = Object.assign(window.nwConfig, cfg);
+      const C = window.nwConfig;
+      ids = Array.isArray(ids) ? ids : [];
+      if (!window.nwSite && ids.length) window.nwSite = ids[0];
+      const sc = window.nwSiteConf();
+      const label = (id) => ((C.sites || {})[id] || {}).label || id;
+      const title = C.title || '回線記録';
+      document.getElementById('pageTitle').textContent = title;
+      document.title = ids.length > 1 ? `${title}（${label(window.nwSite)}）` : title;
+      const w = document.getElementById('siteWhere');
+      if (w) w.textContent = sc.description || (ids.length > 1 ? `${label(window.nwSite)} で 1 分ごとに測った記録。` : '1 分ごとに測った記録。');
+      document.querySelectorAll('.nw-router').forEach((el) => { el.textContent = C.router_name ? `（${C.router_name}）` : ''; });
+      document.querySelectorAll('.nw-ext').forEach((el) => { el.textContent = C.probe.external.join(' と '); });
+      document.querySelectorAll('.nw-pubdns').forEach((el) => { el.textContent = C.probe.public_dns; });
+      const ul = document.getElementById('notesList');
+      const notes = [...(C.notes || []), ...(sc.notes || [])];
+      if (ul) for (const n of notes.reverse()) { const li = document.createElement('li'); li.textContent = n; ul.prepend(li); }
+      window.nwEvents = Object.fromEntries(Object.entries(C.sites || {}).map(([id, v]) => [id, v.events || []]));
+      if (ids.length >= 2) {
+        const nav = document.getElementById('sites');
+        const seg = nav.querySelector('.nw-seg');
+        for (const id of ids) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = label(id);
+          b.setAttribute('aria-pressed', String(id === window.nwSite));
+          b.addEventListener('click', () => {
+            const q = new URLSearchParams(location.search);
+            q.set('site', id);
+            location.search = q.toString();
+          });
+          seg.append(b);
+        }
+        nav.hidden = false;
+      }
+      window.nwRender();
+    });
+  }
+
+  dash.draw('chartSt', (el) => nwChart(el, {
+    source: 'speedtests',
+    aria: 'Speedtest の下り・上りの速さの推移（3 時間おき）',
+    series: [{ key: 'down_mbps', name: '下り' }, { key: 'up_mbps', name: '上り' }],
+    unit: 'Mbps', failName: '失敗',
+    points: true,
+    fail: (r) => num(r.down_mbps) == null,
+    tip: (r) => r.down_mbps === '' ? [`失敗 ${r.error}`] : [
+      `下り ${Math.round(+r.down_mbps)} Mbps／上り ${Math.round(+r.up_mbps)} Mbps`,
+      `ping ${(+r.ping_ms).toFixed(1)} ms（ぶれ ${(+r.jitter_ms).toFixed(1)} ms）`,
+      `測定中の遅延 下り ${Math.round(+r.down_loaded_ms)} ms／上り ${Math.round(+r.up_loaded_ms)} ms`,
+      r.loss_pct === '' ? '' : `パケットロス ${(+r.loss_pct).toFixed(1)}%`,
+      r.server,
+    ].filter(Boolean),
+  }));
+
+  dash.draw('dhcpRows', (tb) => {
+    const s = dash.data('dhcp_servers');
+    tb.replaceChildren();
+    if (s.status !== 'ok') return;
+    for (const r of s.data) {
+      const tr = document.createElement('tr');
+      for (const k of ['server_id', 'probe_answers', 'overheard']) { const td = document.createElement('td'); td.textContent = String(r[k]); tr.append(td); }
+      tb.append(tr);
+    }
+  });
+</script>
+
+</body>
+</html>

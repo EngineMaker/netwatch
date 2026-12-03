@@ -1,0 +1,15 @@
+[Unit]
+Description=netwatch（ネットワークを読むだけで 1 分ごとに記録する）
+After=network-online.target
+
+[Service]
+# 記録は WorkingDirectory からの相対パス（既定 data/netwatch）。NETWATCH_OUT で変えられる
+WorkingDirectory=%h/.local/share/netwatch
+EnvironmentFile=-%h/.config/netwatch/env
+# DHCP の 68 番を使うので、このバイナリには setcap が要る（README 参照）
+ExecStart=%h/.local/bin/netwatch run
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

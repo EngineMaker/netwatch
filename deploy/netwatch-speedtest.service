@@ -1,0 +1,8 @@
+[Unit]
+Description=Speedtest（Ookla 公式 CLI）で測って netwatch の記録に足す
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/netwatch
+EnvironmentFile=-%h/.config/netwatch/env
+ExecStart=%h/.local/bin/netwatch-web speedtest

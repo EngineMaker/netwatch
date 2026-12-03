@@ -1,0 +1,10 @@
+[Unit]
+Description=別の機械の netwatch の記録を 1 分おきにコピーする
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

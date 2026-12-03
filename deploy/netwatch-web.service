@@ -1,0 +1,15 @@
+[Unit]
+Description=netwatch web（記録をグラフで見るページ）
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/.local/share/netwatch
+# NETWATCH_LISTEN・NETWATCH_SITES・NETWATCH_WEB_CONFIG などはここで決める
+EnvironmentFile=-%h/.config/netwatch/env
+# 記録用（setcap 付き）とは別のバイナリを使うと、ビルドし直しても setcap をやり直さずに済む
+ExecStart=%h/.local/bin/netwatch-web serve
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
